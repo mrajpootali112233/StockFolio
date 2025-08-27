@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+
+{% block title %}Support Ticket - MyGrowVest{% endblock %}
+
+{% block page_title %}Support Ticket #{{ ticket.id }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <!-- Ticket Details -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-ticket-alt me-2"></i>{{ ticket.subject }}
+                    </h5>
+                    <div>
+                        {% if ticket.status == 'open' %}
+                            <span class="badge bg-primary">Open</span>
+                        {% elif ticket.status == 'in_progress' %}
+                            <span class="badge bg-warning">In Progress</span>
+                        {% else %}
+                            <span class="badge bg-success">Closed</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <strong>Priority:</strong>
+                        {% if ticket.priority == 'high' %}
+                            <span class="badge bg-danger">High</span>
+                        {% elif ticket.priority == 'medium' %}
+                            <span class="badge bg-warning">Medium</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Low</span>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Created:</strong> {{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}
+                    </div>
+                </div>
+                
+                <div class="ticket-message">
+                    <h6>Your Message:</h6>
+                    <div class="alert alert-light">
+                        {{ ticket.message|nl2br }}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Replies -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-comments me-2"></i>Conversation
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if ticket.replies %}
+                    <div class="conversation">
+                        {% for reply in ticket.replies %}
+                        <div class="reply {% if reply.is_admin_reply %}admin-reply{% else %}user-reply{% endif %} mb-4">
+                            <div class="d-flex">
+                                <div class="flex-shrink-0">
+                                    {% if reply.is_admin_reply %}
+                                        <div class="avatar bg-primary text-white">
+                                            <i class="fas fa-headset"></i>
+                                        </div>
+                                    {% else %}
+                                        <div class="avatar bg-secondary text-white">
+                                            <i class="fas fa-user"></i>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                                <div class="flex-grow-1 ms-3">
+                                    <div class="reply-header">
+                                        <strong>
+                                            {% if reply.is_admin_reply %}
+                                                Support Team
+                                            {% else %}
+                                                {{ reply.user.username }}
+                                            {% endif %}
+                                        </strong>
+                                        <small class="text-muted ms-2">
+                                            {{ reply.created_at.strftime('%Y-%m-%d %H:%M') }}
+                                        </small>
+                                    </div>
+                                    <div class="reply-content">
+                                        {{ reply.message|nl2br }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-comments fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No replies yet.</p>
+                        <p class="text-muted">Our support team will respond soon.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Ticket Info -->
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-info-circle me-2"></i>Ticket Information
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <strong>Ticket ID:</strong><br>
+                    <code>#{{ ticket.id }}</code>
+                </div>
+                
+                <div class="mb-3">
+                    <strong>Status:</strong><br>
+                    {% if ticket.status == 'open' %}
+                        <span class="badge bg-primary">Open</span>
+                    {% elif ticket.status == 'in_progress' %}
+                        <span class="badge bg-warning">In Progress</span>
+                    {% else %}
+                        <span class="badge bg-success">Closed</span>
+                    {% endif %}
+                </div>
+                
+                <div class="mb-3">
+                    <strong>Priority:</strong><br>
+                    {% if ticket.priority == 'high' %}
+                        <span class="badge bg-danger">High</span>
+                    {% elif ticket.priority == 'medium' %}
+                        <span class="badge bg-warning">Medium</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Low</span>
+                    {% endif %}
+                </div>
+                
+                <div class="mb-3">
+                    <strong>Created:</strong><br>
+                    {{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}
+                </div>
+                
+                <div class="mb-3">
+                    <strong>Last Updated:</strong><br>
+                    {{ ticket.updated_at.strftime('%Y-%m-%d %H:%M') }}
+                </div>
+                
+                <div class="mb-3">
+                    <strong>Replies:</strong><br>
+                    {{ ticket.replies|length }} message(s)
+                </div>
+            </div>
+        </div>
+        
+        <!-- Quick Actions -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-bolt me-2"></i>Quick Actions
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('user.support') }}" class="btn btn-outline-primary">
+                        <i class="fas fa-arrow-left me-2"></i>Back to Tickets
+                    </a>
+                    
+                    {% if ticket.status != 'closed' %}
+                        <button class="btn btn-outline-success" onclick="closeTicket()">
+                            <i class="fas fa-check me-2"></i>Mark as Resolved
+                        </button>
+                    {% endif %}
+                    
+                    <a href="{{ url_for('user.support') }}" class="btn btn-outline-info">
+                        <i class="fas fa-plus me-2"></i>Create New Ticket
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Support Tips -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-lightbulb me-2"></i>Support Tips
+                </h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-2">
+                        <i class="fas fa-clock text-warning me-2"></i>
+                        <small>Response time: 24 hours</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-shield-alt text-success me-2"></i>
+                        <small>Never share passwords</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-info-circle text-info me-2"></i>
+                        <small>Be specific with details</small>
+                    </li>
+                    <li>
+                        <i class="fas fa-check-circle text-primary me-2"></i>
+                        <small>Mark resolved when fixed</small>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+}
+
+.reply {
+    border-left: 3px solid #e9ecef;
+    padding-left: 15px;
+}
+
+.admin-reply {
+    border-left-color: #007bff;
+}
+
+.user-reply {
+    border-left-color: #6c757d;
+}
+
+.reply-header {
+    margin-bottom: 8px;
+}
+
+.reply-content {
+    background: #f8f9fa;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #e9ecef;
+}
+
+.ticket-message {
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 8px;
+    border: 1px solid #e9ecef;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function closeTicket() {
+    if (confirm('Are you sure you want to mark this ticket as resolved?')) {
+        // This would typically make an AJAX call to close the ticket
+        alert('Ticket marked as resolved. Thank you for using our support system!');
+        window.location.href = "{{ url_for('user.support') }}";
+    }
+}
+</script>
+{% endblock %}

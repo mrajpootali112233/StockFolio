@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Deposits - MyGrowVest{% endblock %}
+
+{% block page_title %}Manage Deposits{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-6">
+        <h5>Filter by Status</h5>
+        <div class="btn-group" role="group">
+            <a href="{{ url_for('admin.deposits') }}" 
+               class="btn btn-outline-primary {% if not status_filter %}active{% endif %}">
+                All
+            </a>
+            <a href="{{ url_for('admin.deposits', status='pending') }}" 
+               class="btn btn-outline-warning {% if status_filter == 'pending' %}active{% endif %}">
+                Pending
+            </a>
+            <a href="{{ url_for('admin.deposits', status='approved') }}" 
+               class="btn btn-outline-success {% if status_filter == 'approved' %}active{% endif %}">
+                Approved
+            </a>
+            <a href="{{ url_for('admin.deposits', status='rejected') }}" 
+               class="btn btn-outline-danger {% if status_filter == 'rejected' %}active{% endif %}">
+                Rejected
+            </a>
+        </div>
+    </div>
+    <div class="col-md-6 text-end">
+        <h5>Total: {{ deposits.total }} deposits</h5>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0">
+            <i class="fas fa-money-bill-wave me-2"></i>Deposit Requests
+        </h5>
+    </div>
+    <div class="card-body">
+        {% if deposits.items %}
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Amount</th>
+                            <th>TX ID</th>
+                            <th>Proof</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for deposit in deposits.items %}
+                        <tr>
+                            <td>
+                                <strong>{{ deposit.user.username }}</strong><br>
+                                <small class="text-muted">{{ deposit.user.email }}</small>
+                            </td>
+                            <td>
+                                <strong>${{ "%.2f"|format(deposit.amount) }}</strong>
+                            </td>
+                            <td>
+                                <code>{{ deposit.tx_id[:15] }}...</code>
+                                <button class="btn btn-sm btn-outline-secondary ms-1" 
+                                        data-bs-toggle="tooltip" 
+                                        title="{{ deposit.tx_id }}">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </td>
+                            <td>
+                                {% if deposit.screenshot_path %}
+                                    <a href="{{ url_for('static', filename=deposit.screenshot_path) }}" 
+                                       target="_blank" class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-image"></i> View
+                                    </a>
+                                {% else %}
+                                    <span class="text-muted">No proof</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if deposit.status == 'pending' %}
+                                    <span class="badge bg-warning">Pending</span>
+                                {% elif deposit.status == 'approved' %}
+                                    <span class="badge bg-success">Approved</span>
+                                {% else %}
+                                    <span class="badge bg-danger">Rejected</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ deposit.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td>
+                                {% if deposit.status == 'pending' %}
+                                    <div class="btn-group" role="group">
+                                        <a href="{{ url_for('admin.approve_deposit', deposit_id=deposit.id) }}" 
+                                           class="btn btn-sm btn-success"
+                                           onclick="return confirm('Approve this deposit?')">
+                                            <i class="fas fa-check"></i> Approve
+                                        </a>
+                                        <button type="button" class="btn btn-sm btn-danger" 
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#rejectModal{{ deposit.id }}">
+                                            <i class="fas fa-times"></i> Reject
+                                        </button>
+                                    </div>
+                                {% else %}
+                                    <small class="text-muted">
+                                        {% if deposit.processed_at %}
+                                            Processed: {{ deposit.processed_at.strftime('%Y-%m-%d %H:%M') }}
+                                        {% endif %}
+                                    </small>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Pagination -->
+            {% if deposits.pages > 1 %}
+            <nav aria-label="Deposit pagination">
+                <ul class="pagination justify-content-center">
+                    {% if deposits.has_prev %}
+                        <li class="page-item">
+                            <a class="page-link" href="{{ url_for('admin.deposits', page=deposits.prev_num, status=status_filter) }}">Previous</a>
+                        </li>
+                    {% endif %}
+                    
+                    {% for page_num in deposits.iter_pages() %}
+                        {% if page_num %}
+                            {% if page_num != deposits.page %}
+                                <li class="page-item">
+                                    <a class="page-link" href="{{ url_for('admin.deposits', page=page_num, status=status_filter) }}">{{ page_num }}</a>
+                                </li>
+                            {% else %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ page_num }}</span>
+                                </li>
+                            {% endif %}
+                        {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link">...</span>
+                            </li>
+                        {% endif %}
+                    {% endfor %}
+                    
+                    {% if deposits.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="{{ url_for('admin.deposits', page=deposits.next_num, status=status_filter) }}">Next</a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-money-bill-wave fa-3x text-muted mb-3"></i>
+                <h5 class="text-muted">No deposits found</h5>
+                <p class="text-muted">
+                    {% if status_filter %}
+                        No {{ status_filter }} deposits at the moment.
+                    {% else %}
+                        No deposits have been submitted yet.
+                    {% endif %}
+                </p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Reject Deposit Modals -->
+{% for deposit in deposits.items %}
+{% if deposit.status == 'pending' %}
+<div class="modal fade" id="rejectModal{{ deposit.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Reject Deposit</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('admin.reject_deposit', deposit_id=deposit.id) }}">
+                <div class="modal-body">
+                    <div class="alert alert-warning">
+                        <h6><i class="fas fa-exclamation-triangle me-2"></i>Confirm Rejection</h6>
+                        <p class="mb-0">Are you sure you want to reject this deposit?</p>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <strong>User:</strong> {{ deposit.user.username }}<br>
+                            <strong>Amount:</strong> ${{ "%.2f"|format(deposit.amount) }}<br>
+                            <strong>TX ID:</strong> {{ deposit.tx_id[:20] }}...
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Date:</strong> {{ deposit.created_at.strftime('%Y-%m-%d') }}<br>
+                            <strong>Email:</strong> {{ deposit.user.email }}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3 mt-3">
+                        <label for="notes" class="form-label">Reason for rejection:</label>
+                        <textarea class="form-control" name="notes" rows="3" required 
+                                  placeholder="Please provide a reason for rejecting this deposit..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-times me-2"></i>Reject Deposit
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Initialize tooltips
+var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+    return new bootstrap.Tooltip(tooltipTriggerEl)
+})
+</script>
+{% endblock %}

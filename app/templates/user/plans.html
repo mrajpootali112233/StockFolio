@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+
+{% block title %}Investment Plans - MyGrowVest{% endblock %}
+
+{% block page_title %}Investment Plans{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Plan Creation -->
+    <div class="col-lg-4 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-plus me-2"></i>Create New Plan
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <h6><i class="fas fa-info-circle me-2"></i>Plan Information</h6>
+                    <ul class="mb-0">
+                        <li>Plans are locked for 30 days</li>
+                        <li>No refund of principal during lock period</li>
+                        <li>Profits are distributed daily by admin</li>
+                    </ul>
+                </div>
+                
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="mb-3">
+                        {{ form.plan_type.label(class="form-label") }}
+                        {{ form.plan_type(class="form-select") }}
+                        {% if form.plan_type.errors %}
+                            {% for error in form.plan_type.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.amount.label(class="form-label") }}
+                        {{ form.amount(class="form-control", placeholder="Enter amount") }}
+                        {% if form.amount.errors %}
+                            {% for error in form.amount.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    
+                    <div class="d-grid">
+                        {{ form.submit(class="btn btn-primary") }}
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Current Balance -->
+        <div class="card mt-3">
+            <div class="card-body text-center">
+                <h6 class="card-title">Available Balance</h6>
+                <h3 class="text-primary">${{ "%.2f"|format(current_user.balance) }}</h3>
+                {% if current_user.balance < 1 %}
+                    <p class="text-muted small">You need at least $1 to create a plan</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Plan History -->
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-chart-line me-2"></i>Your Investment Plans
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if plans %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Plan Type</th>
+                                    <th>Amount</th>
+                                    <th>Daily Rate</th>
+                                    <th>Total Earnings</th>
+                                    <th>Status</th>
+                                    <th>Created</th>
+                                    <th>Expires</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for plan in plans %}
+                                <tr>
+                                    <td>
+                                        <span class="badge bg-primary">{{ plan.plan_type.title() }}</span>
+                                    </td>
+                                    <td>${{ "%.2f"|format(plan.amount) }}</td>
+                                    <td>{{ "%.1f"|format(plan.daily_profit_rate * 100) }}%</td>
+                                    <td>${{ "%.2f"|format(plan.total_earnings) }}</td>
+                                    <td>
+                                        {% if plan.is_active %}
+                                            {% if plan.is_expired() %}
+                                                <span class="badge bg-warning">Expired</span>
+                                            {% else %}
+                                                <span class="badge bg-success">Active</span>
+                                            {% endif %}
+                                        {% else %}
+                                            <span class="badge bg-secondary">Inactive</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ plan.created_at.strftime('%Y-%m-%d') }}</td>
+                                    <td>
+                                        {% if plan.expires_at %}
+                                            {{ plan.expires_at.strftime('%Y-%m-%d') }}
+                                        {% else %}
+                                            <span class="text-muted">Not activated</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-chart-line fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No investment plans yet.</p>
+                        <p class="text-muted">Create your first plan to start earning!</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Plan Statistics -->
+{% if plans %}
+<div class="row mt-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body text-center">
+                <h4>{{ plans|selectattr('is_active', 'equalto', true)|list|length }}</h4>
+                <p class="mb-0">Active Plans</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body text-center">
+                <h4>${{ "%.2f"|format(plans|sum(attribute='amount')) }}</h4>
+                <p class="mb-0">Total Invested</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body text-center">
+                <h4>${{ "%.2f"|format(plans|sum(attribute='total_earnings')) }}</h4>
+                <p class="mb-0">Total Earnings</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-white">
+            <div class="card-body text-center">
+                <h4>{{ plans|selectattr('is_expired')|list|length }}</h4>
+                <p class="mb-0">Expired Plans</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Plan Types Information -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-info-circle me-2"></i>Plan Types & Rates
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="card border-primary">
+                            <div class="card-body text-center">
+                                <h5 class="card-title text-primary">Basic Plan</h5>
+                                <h3 class="text-primary">6% Daily</h3>
+                                <p class="card-text">Investment Range: $1 - $50</p>
+                                <ul class="list-unstyled">
+                                    <li>✓ 30-day lock period</li>
+                                    <li>✓ Daily profit distribution</li>
+                                    <li>✓ No refund of principal</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card border-success">
+                            <div class="card-body text-center">
+                                <h5 class="card-title text-success">Advanced Plan</h5>
+                                <h3 class="text-success">8% Daily</h3>
+                                <p class="card-text">Investment Range: $51 - $100</p>
+                                <ul class="list-unstyled">
+                                    <li>✓ 30-day lock period</li>
+                                    <li>✓ Daily profit distribution</li>
+                                    <li>✓ No refund of principal</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card border-warning">
+                            <div class="card-body text-center">
+                                <h5 class="card-title text-warning">Premium Plan</h5>
+                                <h3 class="text-warning">10% Daily</h3>
+                                <p class="card-text">Investment Range: $101 - $5000</p>
+                                <ul class="list-unstyled">
+                                    <li>✓ 30-day lock period</li>
+                                    <li>✓ Daily profit distribution</li>
+                                    <li>✓ No refund of principal</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Update plan type description when changed
+document.getElementById('plan_type').addEventListener('change', function() {
+    const planType = this.value;
+    const amountField = document.getElementById('amount');
+    
+    // Update amount placeholder based on plan type
+    switch(planType) {
+        case 'basic':
+            amountField.placeholder = 'Enter amount ($1-$50)';
+            break;
+        case 'advanced':
+            amountField.placeholder = 'Enter amount ($51-$100)';
+            break;
+        case 'premium':
+            amountField.placeholder = 'Enter amount ($101-$5000)';
+            break;
+    }
+});
+</script>
+{% endblock %}

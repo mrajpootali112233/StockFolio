@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+
+{% block title %}Earnings - MyGrowVest{% endblock %}
+
+{% block page_title %}Earnings Overview{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Earnings Summary -->
+    <div class="col-lg-4 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-dollar-sign me-2"></i>Earnings Summary
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <h2 class="text-primary">${{ "%.2f"|format(total_earnings) }}</h2>
+                    <p class="text-muted">Total Earnings</p>
+                </div>
+                
+                <div class="row text-center">
+                    <div class="col-6">
+                        <h5 class="text-success">{{ active_plans|length }}</h5>
+                        <small class="text-muted">Active Plans</small>
+                    </div>
+                    <div class="col-6">
+                        <h5 class="text-info">${{ "%.2f"|format(active_plans|sum(attribute='amount')) }}</h5>
+                        <small class="text-muted">Total Invested</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Daily Earnings Chart -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-chart-bar me-2"></i>Daily Earnings
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="dailyEarningsChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Active Plans -->
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-chart-line me-2"></i>Active Plans & Earnings
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if active_plans %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Plan Type</th>
+                                    <th>Amount</th>
+                                    <th>Daily Rate</th>
+                                    <th>Daily Profit</th>
+                                    <th>Total Earnings</th>
+                                    <th>Days Active</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for plan in active_plans %}
+                                <tr>
+                                    <td>
+                                        <span class="badge bg-primary">{{ plan.plan_type.title() }}</span>
+                                    </td>
+                                    <td>${{ "%.2f"|format(plan.amount) }}</td>
+                                    <td>{{ "%.1f"|format(plan.daily_profit_rate * 100) }}%</td>
+                                    <td>${{ "%.2f"|format(plan.calculate_daily_profit()) }}</td>
+                                    <td>${{ "%.2f"|format(plan.total_earnings) }}</td>
+                                    <td>
+                                        {% if plan.activated_at %}
+                                            {{ ((plan.expires_at - plan.activated_at).days - (plan.expires_at - plan.activated_at).days) if plan.expires_at else 0 }}
+                                        {% else %}
+                                            0
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if plan.is_expired() %}
+                                            <span class="badge bg-warning">Expired</span>
+                                        {% else %}
+                                            <span class="badge bg-success">Active</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-chart-line fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No active plans found.</p>
+                        <p class="text-muted">Create an investment plan to start earning!</p>
+                        <a href="{{ url_for('user.plans') }}" class="btn btn-primary">
+                            <i class="fas fa-plus me-2"></i>Create Plan
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Earnings Chart -->
+{% if active_plans %}
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-chart-pie me-2"></i>Earnings by Plan
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-8">
+                        <canvas id="earningsChart" width="400" height="300"></canvas>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="chart-legend">
+                            {% for plan in active_plans %}
+                            <div class="d-flex align-items-center mb-2">
+                                <div class="chart-color me-2" style="background-color: {{ ['#007bff', '#28a745', '#ffc107', '#dc3545', '#6f42c1'][loop.index0 % 5] }}; width: 20px; height: 20px; border-radius: 3px;"></div>
+                                <div>
+                                    <strong>{{ plan.plan_type.title() }} Plan</strong><br>
+                                    <small class="text-muted">${{ "%.2f"|format(plan.total_earnings) }}</small>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Earnings Timeline -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-calendar-alt me-2"></i>Earnings Timeline
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="timeline">
+                    {% for plan in active_plans %}
+                    <div class="timeline-item">
+                        <div class="timeline-marker bg-primary"></div>
+                        <div class="timeline-content">
+                            <h6>{{ plan.plan_type.title() }} Plan Activated</h6>
+                            <p class="text-muted mb-1">
+                                Amount: ${{ "%.2f"|format(plan.amount) }} | 
+                                Rate: {{ "%.1f"|format(plan.daily_profit_rate * 100) }}% daily
+                            </p>
+                            <p class="text-muted mb-0">
+                                <small>
+                                    Activated: {{ plan.activated_at.strftime('%Y-%m-%d') if plan.activated_at else 'Not activated' }} | 
+                                    Expires: {{ plan.expires_at.strftime('%Y-%m-%d') if plan.expires_at else 'N/A' }}
+                                </small>
+                            </p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.timeline {
+    position: relative;
+    padding-left: 30px;
+}
+
+.timeline::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #e9ecef;
+}
+
+.timeline-item {
+    position: relative;
+    margin-bottom: 30px;
+}
+
+.timeline-marker {
+    position: absolute;
+    left: -22px;
+    top: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 2px #007bff;
+}
+
+.timeline-content {
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 8px;
+    border-left: 4px solid #007bff;
+}
+
+.chart-legend {
+    padding-top: 20px;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Chart.js configuration
+const ctx = document.getElementById('earningsChart').getContext('2d');
+const dailyCtx = document.getElementById('dailyEarningsChart').getContext('2d');
+
+// Earnings Chart
+const earningsChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+        labels: {{ chart_data.plans | tojson }},
+        datasets: [{
+            data: {{ chart_data.earnings | tojson }},
+            backgroundColor: [
+                '#007bff',
+                '#28a745', 
+                '#ffc107',
+                '#dc3545',
+                '#6f42c1'
+            ],
+            borderWidth: 2,
+            borderColor: '#fff'
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                display: false
+            }
+        }
+    }
+});
+
+// Daily Earnings Chart (simulated data)
+const dailyEarningsChart = new Chart(dailyCtx, {
+    type: 'line',
+    data: {
+        labels: ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7'],
+        datasets: [{
+            label: 'Daily Earnings',
+            data: [{{ chart_data.earnings | sum }}, 
+                   {{ chart_data.earnings | sum }}, 
+                   {{ chart_data.earnings | sum }}, 
+                   {{ chart_data.earnings | sum }}, 
+                   {{ chart_data.earnings | sum }}, 
+                   {{ chart_data.earnings | sum }}, 
+                   {{ chart_data.earnings | sum }}],
+            borderColor: '#28a745',
+            backgroundColor: 'rgba(40, 167, 69, 0.1)',
+            borderWidth: 2,
+            fill: true,
+            tension: 0.4
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                display: false
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    callback: function(value) {
+                        return '$' + value.toFixed(2);
+                    }
+                }
+            }
+        }
+    }
+});
+</script>
+{% endblock %}

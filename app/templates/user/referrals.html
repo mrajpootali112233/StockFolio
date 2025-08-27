@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+
+{% block title %}Referrals - MyGrowVest{% endblock %}
+
+{% block page_title %}Referral Program{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Referral Link -->
+    <div class="col-lg-4 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-share-alt me-2"></i>Your Referral Link
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <h6><i class="fas fa-gift me-2"></i>Earn 5% Commission</h6>
+                    <p class="mb-0">Get 5% commission on your referrals' first approved deposit!</p>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Your Referral Link:</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="referralLink" value="{{ referral_link }}" readonly>
+                        <button class="btn btn-outline-primary" type="button" onclick="copyReferralLink()">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Your Referral Code:</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="referralCode" value="{{ current_user.referral_code }}" readonly>
+                        <button class="btn btn-outline-secondary" type="button" onclick="copyReferralCode()">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="d-grid gap-2">
+                    <button class="btn btn-primary" onclick="shareReferral()">
+                        <i class="fas fa-share me-2"></i>Share Referral Link
+                    </button>
+                    <button class="btn btn-outline-primary" onclick="generateQR()">
+                        <i class="fas fa-qrcode me-2"></i>Generate QR Code
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Referral Statistics -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-chart-bar me-2"></i>Referral Stats
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-6">
+                        <h4 class="text-primary">{{ referred_users|length }}</h4>
+                        <small class="text-muted">Total Referrals</small>
+                    </div>
+                    <div class="col-6">
+                        <h4 class="text-success">${{ "%.2f"|format(current_user.referral_earnings) }}</h4>
+                        <small class="text-muted">Total Earnings</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Referred Users -->
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-users me-2"></i>Your Referrals
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if referred_users %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Username</th>
+                                    <th>Email</th>
+                                    <th>Joined Date</th>
+                                    <th>Status</th>
+                                    <th>Commission Earned</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for user in referred_users %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ user.username }}</strong>
+                                    </td>
+                                    <td>{{ user.email }}</td>
+                                    <td>{{ user.created_at.strftime('%Y-%m-%d') }}</td>
+                                    <td>
+                                        {% if user.is_active %}
+                                            <span class="badge bg-success">Active</span>
+                                        {% else %}
+                                            <span class="badge bg-danger">Inactive</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% set user_deposits = user.deposits|selectattr('status', 'equalto', 'approved')|list %}
+                                        {% if user_deposits %}
+                                            {% set first_deposit = user_deposits[0] %}
+                                            <span class="text-success">${{ "%.2f"|format(first_deposit.amount * 0.05) }}</span>
+                                        {% else %}
+                                            <span class="text-muted">No deposits yet</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No referrals yet.</p>
+                        <p class="text-muted">Share your referral link to start earning commissions!</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Referral Program Information -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-info-circle me-2"></i>How the Referral Program Works
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 text-center">
+                        <div class="mb-3">
+                            <i class="fas fa-share-alt fa-3x text-primary"></i>
+                        </div>
+                        <h6>1. Share Your Link</h6>
+                        <p class="text-muted">Share your unique referral link with friends and family</p>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <div class="mb-3">
+                            <i class="fas fa-user-plus fa-3x text-success"></i>
+                        </div>
+                        <h6>2. They Sign Up</h6>
+                        <p class="text-muted">When they register using your link, they become your referral</p>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <div class="mb-3">
+                            <i class="fas fa-money-bill-wave fa-3x text-warning"></i>
+                        </div>
+                        <h6>3. They Make a Deposit</h6>
+                        <p class="text-muted">When they make their first deposit and it gets approved</p>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <div class="mb-3">
+                            <i class="fas fa-gift fa-3x text-info"></i>
+                        </div>
+                        <h6>4. You Earn Commission</h6>
+                        <p class="text-muted">You automatically receive 5% of their first approved deposit</p>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-check-circle text-success me-2"></i>What You Get:</h6>
+                        <ul>
+                            <li>5% commission on first approved deposit</li>
+                            <li>One-time commission per referral</li>
+                            <li>Commission added to your balance instantly</li>
+                            <li>Track all your referrals and earnings</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-info-circle text-info me-2"></i>Important Notes:</h6>
+                        <ul>
+                            <li>Commission is only paid on first approved deposit</li>
+                            <li>Rejected deposits don't qualify for commission</li>
+                            <li>You can refer unlimited people</li>
+                            <li>Commission is paid automatically upon approval</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- QR Code Modal -->
+<div class="modal fade" id="qrModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">QR Code</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                <div id="qrcode"></div>
+                <p class="mt-3 text-muted">Scan this QR code to access your referral link</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script>
+function copyReferralLink() {
+    const link = document.getElementById('referralLink');
+    link.select();
+    link.setSelectionRange(0, 99999);
+    document.execCommand('copy');
+    
+    // Show feedback
+    const button = event.target.closest('button');
+    const originalText = button.innerHTML;
+    button.innerHTML = '<i class="fas fa-check"></i>';
+    button.classList.remove('btn-outline-primary');
+    button.classList.add('btn-success');
+    
+    setTimeout(() => {
+        button.innerHTML = originalText;
+        button.classList.remove('btn-success');
+        button.classList.add('btn-outline-primary');
+    }, 2000);
+}
+
+function copyReferralCode() {
+    const code = document.getElementById('referralCode');
+    code.select();
+    code.setSelectionRange(0, 99999);
+    document.execCommand('copy');
+    
+    // Show feedback
+    const button = event.target.closest('button');
+    const originalText = button.innerHTML;
+    button.innerHTML = '<i class="fas fa-check"></i>';
+    button.classList.remove('btn-outline-secondary');
+    button.classList.add('btn-success');
+    
+    setTimeout(() => {
+        button.innerHTML = originalText;
+        button.classList.remove('btn-success');
+        button.classList.add('btn-outline-secondary');
+    }, 2000);
+}
+
+function shareReferral() {
+    const link = document.getElementById('referralLink').value;
+    
+    if (navigator.share) {
+        navigator.share({
+            title: 'Join MyGrowVest',
+            text: 'Join MyGrowVest using my referral link and start earning!',
+            url: link
+        });
+    } else {
+        // Fallback for browsers that don't support Web Share API
+        copyReferralLink();
+        alert('Referral link copied to clipboard!');
+    }
+}
+
+function generateQR() {
+    const link = document.getElementById('referralLink').value;
+    const qrContainer = document.getElementById('qrcode');
+    
+    // Clear previous QR code
+    qrContainer.innerHTML = '';
+    
+    // Generate new QR code
+    QRCode.toCanvas(qrContainer, link, {
+        width: 200,
+        margin: 2
+    }, function (error) {
+        if (error) {
+            qrContainer.innerHTML = '<p class="text-danger">Error generating QR code</p>';
+        }
+    });
+    
+    // Show modal
+    new bootstrap.Modal(document.getElementById('qrModal')).show();
+}
+</script>
+{% endblock %}

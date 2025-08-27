@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+
+{% block title %}Withdrawals - MyGrowVest{% endblock %}
+
+{% block page_title %}Withdrawals{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Withdrawal Form -->
+    <div class="col-lg-4 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-minus me-2"></i>Request Withdrawal
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <h6><i class="fas fa-info-circle me-2"></i>Withdrawal Information</h6>
+                    <ul class="mb-0">
+                        <li>Minimum withdrawal: $20</li>
+                        <li>Processing time: 24-48 hours</li>
+                        <li>Available balance: ${{ "%.2f"|format(current_user.balance) }}</li>
+                    </ul>
+                </div>
+                
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="mb-3">
+                        {{ form.amount.label(class="form-label") }}
+                        {{ form.amount(class="form-control", placeholder="Enter amount (min $20)") }}
+                        {% if form.amount.errors %}
+                            {% for error in form.amount.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.wallet_address.label(class="form-label") }}
+                        {{ form.wallet_address(class="form-control", placeholder="Enter your wallet address") }}
+                        {% if form.wallet_address.errors %}
+                            {% for error in form.wallet_address.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    
+                    <div class="d-grid">
+                        {{ form.submit(class="btn btn-primary") }}
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Balance Information -->
+        <div class="card mt-3">
+            <div class="card-body text-center">
+                <h6 class="card-title">Available Balance</h6>
+                <h3 class="text-primary">${{ "%.2f"|format(current_user.balance) }}</h3>
+                {% if current_user.balance < 20 %}
+                    <p class="text-muted small">You need at least $20 to make a withdrawal</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Withdrawal History -->
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-history me-2"></i>Withdrawal History
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if withdrawals %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Amount</th>
+                                    <th>Wallet Address</th>
+                                    <th>Status</th>
+                                    <th>Date</th>
+                                    <th>Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for withdrawal in withdrawals %}
+                                <tr>
+                                    <td>${{ "%.2f"|format(withdrawal.amount) }}</td>
+                                    <td>
+                                        <code>{{ withdrawal.wallet_address[:15] }}...</code>
+                                        <button class="btn btn-sm btn-outline-secondary ms-2" 
+                                                data-bs-toggle="tooltip" 
+                                                title="{{ withdrawal.wallet_address }}">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                    </td>
+                                    <td>
+                                        {% if withdrawal.status == 'pending' %}
+                                            <span class="badge bg-warning">Pending</span>
+                                        {% elif withdrawal.status == 'approved' %}
+                                            <span class="badge bg-success">Approved</span>
+                                        {% elif withdrawal.status == 'completed' %}
+                                            <span class="badge bg-info">Completed</span>
+                                        {% else %}
+                                            <span class="badge bg-danger">Rejected</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ withdrawal.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                                    <td>
+                                        {% if withdrawal.admin_notes %}
+                                            <button class="btn btn-sm btn-outline-info" 
+                                                    data-bs-toggle="tooltip" 
+                                                    title="{{ withdrawal.admin_notes }}">
+                                                <i class="fas fa-comment"></i>
+                                            </button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-credit-card fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No withdrawals yet.</p>
+                        <p class="text-muted">Make your first withdrawal request!</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Statistics -->
+<div class="row mt-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body text-center">
+                <h4>${{ "%.2f"|format(withdrawals|selectattr('status', 'in', ['approved', 'completed'])|sum(attribute='amount')) }}</h4>
+                <p class="mb-0">Total Approved</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-white">
+            <div class="card-body text-center">
+                <h4>{{ withdrawals|selectattr('status', 'equalto', 'pending')|list|length }}</h4>
+                <p class="mb-0">Pending</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body text-center">
+                <h4>{{ withdrawals|selectattr('status', 'equalto', 'completed')|list|length }}</h4>
+                <p class="mb-0">Completed</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-danger text-white">
+            <div class="card-body text-center">
+                <h4>{{ withdrawals|selectattr('status', 'equalto', 'rejected')|list|length }}</h4>
+                <p class="mb-0">Rejected</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Withdrawal Guidelines -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-info-circle me-2"></i>Withdrawal Guidelines
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-check-circle text-success me-2"></i>Requirements:</h6>
+                        <ul>
+                            <li>Minimum withdrawal amount: $20</li>
+                            <li>Valid wallet address required</li>
+                            <li>Sufficient balance in account</li>
+                            <li>Account must be active</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-clock text-info me-2"></i>Processing:</h6>
+                        <ul>
+                            <li>Processing time: 24-48 hours</li>
+                            <li>Admin review required</li>
+                            <li>Email notification on completion</li>
+                            <li>Status updates in real-time</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <div class="alert alert-warning">
+                    <h6><i class="fas fa-exclamation-triangle me-2"></i>Important Notes:</h6>
+                    <ul class="mb-0">
+                        <li>Ensure your wallet address is correct - withdrawals cannot be reversed</li>
+                        <li>Withdrawals are processed manually by admin for security</li>
+                        <li>Large withdrawals may require additional verification</li>
+                        <li>Contact support if you have any questions about your withdrawal</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Initialize tooltips
+var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+    return new bootstrap.Tooltip(tooltipTriggerEl)
+})
+
+// Update amount field based on available balance
+document.getElementById('amount').addEventListener('input', function() {
+    const amount = parseFloat(this.value) || 0;
+    const balance = {{ current_user.balance }};
+    
+    if (amount > balance) {
+        this.setCustomValidity('Amount cannot exceed available balance');
+    } else if (amount < 20) {
+        this.setCustomValidity('Minimum withdrawal amount is $20');
+    } else {
+        this.setCustomValidity('');
+    }
+});
+</script>
+{% endblock %}
